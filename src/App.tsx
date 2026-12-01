@@ -1,13 +1,39 @@
-import { useMemo } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ArtworkViewer } from './components/ArtworkViewer';
 import { DownloadButton } from './components/DownloadButton';
 import { ImagePreview } from './components/ImagePreview';
 import { ImageUploader } from './components/ImageUploader';
+import { LandingPage } from './components/LandingPage';
 import { ProcessingControls } from './components/ProcessingControls';
 import { useImageProcessor } from './hooks/useImageProcessor';
 import './App.css';
 
-function Workspace() {
+type AppRoute =
+  | { kind: 'landing' }
+  | { kind: 'workspace' }
+  | { kind: 'viewer'; artworkId: string };
+
+function resolveRoute(): AppRoute {
+  const params = new URLSearchParams(window.location.search);
+  const view = params.get('view');
+  const id = params.get('id');
+
+  if (view === 'artwork' && id) {
+    return { kind: 'viewer', artworkId: id };
+  }
+
+  if (view === 'app' || window.location.pathname === '/app') {
+    return { kind: 'workspace' };
+  }
+
+  return { kind: 'landing' };
+}
+
+interface WorkspaceProps {
+  onNavigateHome: () => void;
+}
+
+function Workspace({ onNavigateHome }: WorkspaceProps) {
   const {
     file,
     originalUrl,
@@ -39,7 +65,17 @@ function Workspace() {
     <div className="app-shell">
       <header className="app-header">
         <div className="brand-row">
-          <h1 className="app-title">ASCII Portrait</h1>
+          <div className="workspace-title-group">
+            <button
+              type="button"
+              className="btn-inline"
+              onClick={onNavigateHome}
+              title="Back to ASCII Portrait home"
+            >
+              ← Home
+            </button>
+            <h1 className="app-title">ASCII Portrait</h1>
+          </div>
           <span className="privacy-pill">Client-side only • No uploads</span>
         </div>
         <p className="app-description">
@@ -96,19 +132,40 @@ function Workspace() {
 }
 
 export function App() {
-  const viewerId = useMemo(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('view') === 'artwork') {
-      return params.get('id');
-    }
-    return null;
+  const [route, setRoute] = useState<AppRoute>(() => resolveRoute());
+
+  useEffect(() => {
+    const onPopState = () => {
+      setRoute(resolveRoute());
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  if (viewerId) {
-    return <ArtworkViewer artworkId={viewerId} />;
+  const navigateTo = useCallback((target: 'landing' | 'workspace') => {
+    const url = new URL(window.location.href);
+    url.hash = '';
+    url.search = '';
+    if (target === 'workspace') {
+      url.pathname = '/';
+      url.searchParams.set('view', 'app');
+    } else {
+      url.pathname = '/';
+    }
+    window.history.pushState({}, '', url.toString());
+    window.scrollTo({ top: 0, behavior: 'auto' });
+    setRoute(resolveRoute());
+  }, []);
+
+  if (route.kind === 'viewer') {
+    return <ArtworkViewer artworkId={route.artworkId} />;
   }
 
-  return <Workspace />;
+  if (route.kind === 'workspace') {
+    return <Workspace onNavigateHome={() => navigateTo('landing')} />;
+  }
+
+  return <LandingPage onLaunchApp={() => navigateTo('workspace')} />;
 }
 
 export default App;

@@ -1,15 +1,8 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { exportCanvasFramePng } from '../engine/exportService';
+import React, { useCallback, useEffect, useState } from 'react';
+import { useInteractiveArtworkViewer } from '../hooks/useInteractiveArtworkViewer';
 import { loadArtworkForViewer } from '../lib/artworkTransfer';
-import {
-  BinaryArtworkData,
-  DEFAULT_MAGNIFICATION_SETTINGS,
-  MagnificationSettings,
-} from '../types';
-import {
-  InteractiveBinaryCanvas,
-  InteractiveBinaryCanvasHandle,
-} from './InteractiveBinaryCanvas';
+import { BinaryArtworkData } from '../types';
+import { InteractiveArtworkStage } from './InteractiveArtworkStage';
 
 interface ArtworkViewerProps {
   artworkId: string;
@@ -30,16 +23,23 @@ function describeSegmentation(artwork: BinaryArtworkData): string {
 }
 
 export const ArtworkViewer: React.FC<ArtworkViewerProps> = ({ artworkId }) => {
-  const canvasHandleRef = useRef<InteractiveBinaryCanvasHandle>(null);
-
   const [artwork, setArtwork] = useState<BinaryArtworkData | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
-  const [magSettings, setMagSettings] = useState<MagnificationSettings>(
-    DEFAULT_MAGNIFICATION_SETTINGS,
-  );
-  const [isPlaying, setIsPlaying] = useState(true);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  const {
+    canvasHandleRef,
+    interactiveEnabled,
+    isPlaying,
+    magSettings,
+    isFullscreen,
+    setMagSettings,
+    toggleInteractive,
+    togglePlay,
+    resetView,
+    toggleFullscreen,
+    downloadFrame,
+  } = useInteractiveArtworkViewer(artwork);
 
   useEffect(() => {
     let cancelled = false;
@@ -60,34 +60,6 @@ export const ArtworkViewer: React.FC<ArtworkViewerProps> = ({ artworkId }) => {
       cancelled = true;
     };
   }, [artworkId]);
-
-  useEffect(() => {
-    const onFullscreenChange = () => {
-      setIsFullscreen(Boolean(document.fullscreenElement));
-    };
-    document.addEventListener('fullscreenchange', onFullscreenChange);
-    return () => {
-      document.removeEventListener('fullscreenchange', onFullscreenChange);
-    };
-  }, []);
-
-  const handleToggleFullscreen = useCallback(async () => {
-    try {
-      if (!document.fullscreenElement) {
-        await document.documentElement.requestFullscreen();
-      } else {
-        await document.exitFullscreen();
-      }
-    } catch {
-      // Ignore if browser rejects fullscreen request
-    }
-  }, []);
-
-  const handleDownloadFrame = useCallback(() => {
-    const canvas = canvasHandleRef.current?.getCanvas();
-    if (!canvas || !artwork) return;
-    void exportCanvasFramePng(canvas, artwork.sourceFilename);
-  }, [artwork]);
 
   const handleCloseOrBack = useCallback(async () => {
     if (document.fullscreenElement) {
@@ -124,7 +96,7 @@ export const ArtworkViewer: React.FC<ArtworkViewerProps> = ({ artworkId }) => {
             </svg>
             Close
           </button>
-          <span className="viewer-title">Binary Portrait</span>
+          <span className="viewer-title">ASCII Portrait</span>
           {artwork && (
             <span className="viewer-meta">
               {describeSegmentation(artwork)} • {artwork.count.toLocaleString()} chars
@@ -135,8 +107,18 @@ export const ArtworkViewer: React.FC<ArtworkViewerProps> = ({ artworkId }) => {
         <div className="viewer-controls">
           <button
             type="button"
+            className={`btn btn-secondary${interactiveEnabled ? ' btn-toggle-active' : ''}`}
+            onClick={toggleInteractive}
+            disabled={!artwork}
+            aria-pressed={interactiveEnabled}
+          >
+            Interactive Preview
+          </button>
+
+          <button
+            type="button"
             className="btn btn-secondary"
-            onClick={() => setIsPlaying((prev) => !prev)}
+            onClick={togglePlay}
             disabled={!artwork}
           >
             {isPlaying ? 'Pause' : 'Play'}
@@ -145,14 +127,11 @@ export const ArtworkViewer: React.FC<ArtworkViewerProps> = ({ artworkId }) => {
           <button
             type="button"
             className="btn btn-ghost"
-            onClick={() => {
-              setIsPlaying(true);
-              canvasHandleRef.current?.replayReveal();
-            }}
+            onClick={() => void resetView()}
             disabled={!artwork}
-            title="Replay cinematic character reveal"
+            title="Reset magnification and replay reveal"
           >
-            Replay
+            Reset View
           </button>
 
           <label className="viewer-slider">
@@ -165,6 +144,7 @@ export const ArtworkViewer: React.FC<ArtworkViewerProps> = ({ artworkId }) => {
               max={240}
               step={5}
               value={magSettings.radius}
+              disabled={!interactiveEnabled}
               onChange={(e) =>
                 setMagSettings((prev) => ({
                   ...prev,
@@ -184,6 +164,7 @@ export const ArtworkViewer: React.FC<ArtworkViewerProps> = ({ artworkId }) => {
               max={3.5}
               step={0.1}
               value={magSettings.maxScale}
+              disabled={!interactiveEnabled}
               onChange={(e) =>
                 setMagSettings((prev) => ({
                   ...prev,
@@ -196,7 +177,7 @@ export const ArtworkViewer: React.FC<ArtworkViewerProps> = ({ artworkId }) => {
           <button
             type="button"
             className="btn btn-secondary"
-            onClick={handleDownloadFrame}
+            onClick={downloadFrame}
             disabled={!artwork}
           >
             Download Frame
@@ -205,7 +186,7 @@ export const ArtworkViewer: React.FC<ArtworkViewerProps> = ({ artworkId }) => {
           <button
             type="button"
             className="btn btn-primary"
-            onClick={handleToggleFullscreen}
+            onClick={() => void toggleFullscreen()}
           >
             {isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
           </button>
@@ -216,7 +197,7 @@ export const ArtworkViewer: React.FC<ArtworkViewerProps> = ({ artworkId }) => {
         {loading ? (
           <div className="preview-status" role="status">
             <div className="spinner" aria-hidden="true" />
-            <p className="status-text">Loading interactive binary artwork...</p>
+            <p className="status-text">Loading interactive ASCII artwork...</p>
           </div>
         ) : notFound || !artwork ? (
           <div className="viewer-empty">
@@ -228,19 +209,16 @@ export const ArtworkViewer: React.FC<ArtworkViewerProps> = ({ artworkId }) => {
               className="btn btn-secondary"
               onClick={handleCloseOrBack}
             >
-              Return to Binary Portrait
+              Return to ASCII Portrait
             </button>
           </div>
         ) : (
-          <InteractiveBinaryCanvas
-            ref={canvasHandleRef}
+          <InteractiveArtworkStage
             artwork={artwork}
-            radius={magSettings.radius}
-            maxScale={magSettings.maxScale}
-            animated={isPlaying}
-            cursorEffects
-            revealAnimation
-            fitMode="viewport"
+            canvasHandleRef={canvasHandleRef}
+            interactiveEnabled={interactiveEnabled}
+            isPlaying={isPlaying}
+            magSettings={magSettings}
           />
         )}
       </main>
