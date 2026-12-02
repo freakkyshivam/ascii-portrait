@@ -60,8 +60,12 @@ describe('formatFileSize & buildExportFilename', () => {
     expect(formatFileSize(3 * 1024 * 1024)).toBe('3.00 MB');
   });
 
-  it('creates clean export filenames', () => {
+  it('creates clean export filenames for PNG and GIF', () => {
     expect(buildExportFilename()).toBe('binary-portrait.png');
+    expect(buildExportFilename(undefined, 'gif')).toBe('binary-portrait.gif');
     expect(buildExportFilename('My Portrait 01.JPG')).toBe('my-portrait-01-binary-portrait.png');
+    expect(buildExportFilename('My Portrait 01.JPG', 'gif')).toBe(
+      'my-portrait-01-binary-portrait.gif',
+    );
   });
 });

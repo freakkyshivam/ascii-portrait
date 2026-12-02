@@ -36,6 +36,10 @@ export interface CanvasRendererOptions {
   magnificationMaxScale: number;
   prefersReducedMotion: boolean;
   fitMode?: 'contain' | 'viewport';
+  /** Set false for headless deterministic frame-by-frame rendering (e.g., GIF export) */
+  autoStart?: boolean;
+  /** Optional explicit backing DPR override (defaults to min(devicePixelRatio, 2)) */
+  fixedDpr?: number;
 }
 
 export class AnimatedBinaryCanvasRenderer {
@@ -106,7 +110,9 @@ export class AnimatedBinaryCanvasRenderer {
     };
 
     this.syncBackingSize();
-    this.startLoop();
+    if (this.options.autoStart !== false) {
+      this.startLoop();
+    }
   }
 
   private getViewportTransform(): ViewportTransform {
@@ -137,7 +143,8 @@ export class AnimatedBinaryCanvasRenderer {
 
   public syncBackingSize(): void {
     const deviceDpr =
-      typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+      this.options.fixedDpr ??
+      (typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1);
 
     const logicalW =
       this.options.fitMode === 'viewport' ? this.viewportWidth : this.artwork.width;
@@ -612,6 +619,18 @@ export class AnimatedBinaryCanvasRenderer {
     ctx.restore();
 
     return anyScaled;
+  }
+
+  /**
+   * Synchronously renders a single deterministic animation frame at timestamp `t` (seconds).
+   */
+  public renderAtTime(
+    t: number,
+    dt: number = 1 / 12,
+    motionScale: number = 1,
+    useReveal: boolean = true,
+  ): void {
+    this.renderFrame(t, dt, motionScale, useReveal);
   }
 
   public destroy(): void {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { removeImageBackground } from '../engine/backgroundRemoval';
 import { renderBinaryArtFromUrl } from '../engine/binaryRenderer';
-import { exportCanvasFramePng, downloadBlobAsPng } from '../engine/exportService';
+import { exportArtworkGif, exportCanvasFramePng, downloadBlobAsPng } from '../engine/exportService';
 import { detectFaceLandmarks } from '../engine/faceLandmarkDetector';
 import {
   buildExportFilename,
@@ -45,6 +45,7 @@ export function useImageProcessor() {
 
   const [settings, setSettings] = useState<RenderSettings>(DEFAULT_RENDER_SETTINGS);
   const [progress, setProgress] = useState<ProcessingProgress>(INITIAL_PROGRESS);
+  const [gifExportProgress, setGifExportProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const originalUrlRef = useRef<string | null>(null);
@@ -54,6 +55,7 @@ export function useImageProcessor() {
   const faceDetectionRef = useRef<FaceDetectionResult | null>(null);
   const sessionTokenRef = useRef(0);
   const renderAbortRef = useRef<AbortController | null>(null);
+  const gifAbortRef = useRef<AbortController | null>(null);
   const hasGeneratedRef = useRef(false);
 
   binaryArtworkRef.current = binaryArtwork;
@@ -72,6 +74,8 @@ export function useImageProcessor() {
   const clearOutputs = useCallback(() => {
     renderAbortRef.current?.abort();
     renderAbortRef.current = null;
+    gifAbortRef.current?.abort();
+    gifAbortRef.current = null;
     hasGeneratedRef.current = false;
 
     revokeUrl(transparentUrlRef);
@@ -85,11 +89,13 @@ export function useImageProcessor() {
     setBinaryDimensions(null);
     setCharacterCount(null);
     setRenderTimeMs(null);
+    setGifExportProgress(null);
   }, []);
 
   useEffect(() => {
     return () => {
       renderAbortRef.current?.abort();
+      gifAbortRef.current?.abort();
       revokeUrl(originalUrlRef);
       revokeUrl(transparentUrlRef);
       revokeUrl(binaryUrlRef);
@@ -416,6 +422,40 @@ export function useImageProcessor() {
     [binaryBlob, file?.name],
   );
 
+  const downloadGif = useCallback(async () => {
+    const artwork = binaryArtworkRef.current;
+    if (!artwork || gifAbortRef.current) return;
+
+    const controller = new AbortController();
+    gifAbortRef.current = controller;
+    setError(null);
+    setGifExportProgress(0);
+
+    try {
+      await exportArtworkGif(artwork, {
+        signal: controller.signal,
+        onProgress: (percent) => {
+          if (!controller.signal.aborted) {
+            setGifExportProgress(percent);
+          }
+        },
+      });
+    } catch (err) {
+      if (!(err instanceof DOMException && err.name === 'AbortError')) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Failed to generate animated GIF.',
+        );
+      }
+    } finally {
+      if (gifAbortRef.current === controller) {
+        gifAbortRef.current = null;
+      }
+      setGifExportProgress(null);
+    }
+  }, []);
+
   return {
     file,
     originalUrl,
@@ -429,6 +469,7 @@ export function useImageProcessor() {
     renderTimeMs,
     settings,
     progress,
+    gifExportProgress,
     error,
     exportFilename: buildExportFilename(file?.name),
     selectFile,
@@ -439,5 +480,6 @@ export function useImageProcessor() {
     generateBinaryArt,
     openArtwork,
     downloadPng,
+    downloadGif,
   };
 }

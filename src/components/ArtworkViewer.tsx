@@ -33,12 +33,14 @@ export const ArtworkViewer: React.FC<ArtworkViewerProps> = ({ artworkId }) => {
     isPlaying,
     magSettings,
     isFullscreen,
+    gifExportProgress,
     setMagSettings,
     toggleInteractive,
     togglePlay,
     resetView,
     toggleFullscreen,
     downloadFrame,
+    downloadGif,
   } = useInteractiveArtworkViewer(artwork);
 
   useEffect(() => {
@@ -177,10 +179,19 @@ export const ArtworkViewer: React.FC<ArtworkViewerProps> = ({ artworkId }) => {
           <button
             type="button"
             className="btn btn-secondary"
+            onClick={() => void downloadGif()}
+            disabled={!artwork || gifExportProgress !== null}
+          >
+            {gifExportProgress !== null ? `GIF ${gifExportProgress}%` : 'Download GIF'}
+          </button>
+
+          <button
+            type="button"
+            className="btn btn-secondary"
             onClick={downloadFrame}
             disabled={!artwork}
           >
-            Download Frame
+            Download PNG
           </button>
 
           <button

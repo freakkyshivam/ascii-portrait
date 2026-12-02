@@ -322,6 +322,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
               alt="Colourful ASCII Portrait generated from a photograph against a black background"
               onLaunchApp={onLaunchApp}
             />
+            <blockquote className="hero-quote">
+              &ldquo;Behind every character, there&apos;s a little piece of{' '}
+              <span className="hero-quote-accent">art</span>.&rdquo;
+            </blockquote>
           </div>
         </section>
 

@@ -145,15 +145,19 @@ export function formatFileSize(bytes: number): string {
 }
 
 /**
- * Builds a clean PNG filename from an original uploaded file name.
+ * Builds a clean PNG or GIF filename from an original uploaded file name.
  */
-export function buildExportFilename(originalName?: string): string {
-  if (!originalName) return 'binary-portrait.png';
+export function buildExportFilename(
+  originalName?: string,
+  extension: 'png' | 'gif' = 'png',
+): string {
+  const defaultName = `binary-portrait.${extension}`;
+  if (!originalName) return defaultName;
   const base = originalName
     .replace(/\.[^/.]+$/, '')
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9-_]+/g, '-')
     .replace(/^-+|-+$/g, '');
-  return base ? `${base}-binary-portrait.png` : 'binary-portrait.png';
+  return base ? `${base}-binary-portrait.${extension}` : defaultName;
 }

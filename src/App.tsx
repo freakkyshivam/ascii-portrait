@@ -47,6 +47,7 @@ function Workspace({ onNavigateHome }: WorkspaceProps) {
     renderTimeMs,
     settings,
     progress,
+    gifExportProgress,
     error,
     exportFilename,
     selectFile,
@@ -57,6 +58,7 @@ function Workspace({ onNavigateHome }: WorkspaceProps) {
     generateBinaryArt,
     openArtwork,
     downloadPng,
+    downloadGif,
   } = useImageProcessor();
 
   const isRemovingBg = progress.stage === 'removing-background';
@@ -122,9 +124,11 @@ function Workspace({ onNavigateHome }: WorkspaceProps) {
           filename={exportFilename}
           dimensions={binaryDimensions}
           renderTimeMs={renderTimeMs}
+          gifProgress={gifExportProgress}
           disabled={isRemovingBg}
           onOpenArtwork={openArtwork}
           onDownload={() => void downloadPng()}
+          onDownloadGif={() => void downloadGif()}
         />
       </main>
     </div>

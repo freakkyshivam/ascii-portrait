@@ -575,6 +575,11 @@
   min-width: 0;
 }
 
+.export-gif-track {
+  margin-top: 8px;
+  max-width: 260px;
+}
+
 .export-actions {
   display: flex;
   align-items: center;
@@ -1020,7 +1025,8 @@
   }
 
   .hero-copy-col,
-  .hero-showcase-frame {
+  .hero-showcase-frame,
+  .hero-quote {
     animation: none;
   }
 
@@ -1054,6 +1060,24 @@
 
 .hero-showcase-frame {
   animation: hero-frame-in 0.75s cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
+}
+
+.hero-quote {
+  margin: 14px 2px 0;
+  padding-left: 12px;
+  border-left: 2px solid rgba(249, 115, 22, 0.55);
+  font-size: clamp(0.9rem, 1.3vw, 1.02rem);
+  font-style: italic;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+  color: var(--text-secondary);
+  animation: hero-fade-up 0.65s cubic-bezier(0.22, 1, 0.36, 1) 220ms both;
+}
+
+.hero-quote-accent {
+  color: #f97316;
+  font-style: normal;
+  font-weight: 500;
 }
 
 .landing-eyebrow {
